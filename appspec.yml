@@ -1,0 +1,13 @@
+version: 0.0
+os: linux
+
+files:
+  - source: /
+    destination: /opt/expense-portal/app
+file_exists_behavior: OVERWRITE
+
+hooks:
+  AfterInstall:
+    - location: deploy/after_deploy.sh
+      timeout: 600
+      runas: root

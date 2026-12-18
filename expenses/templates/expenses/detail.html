@@ -1,0 +1,201 @@
+{% extends "core/base.html" %}
+{% load static icons %}
+{% block title %}Expense #{{ expense.pk }}{% endblock %}
+
+{% block content %}
+<div ng-controller="ExpenseDetailController" data-api="{% url 'api_expense' expense.pk %}">
+
+<div class="page-header">
+  <div>
+    <div class="breadcrumb"><a href="{% url crumb.0 %}">{{ crumb.1 }}</a><span>/</span><span>#{{ expense.pk }}</span></div>
+    <h1>Expense #{{ expense.pk }}</h1>
+    <p>
+      <span ng-if="expense">Submitted by [[ expense.employee.name ]]<span ng-if="expense.employee.department"> · [[ expense.employee.department ]]</span> on [[ expense.submitted_at | day ]]</span>&nbsp;
+    </p>
+  </div>
+  <span class="badge badge-lg badge-[[ expense.status ]]" ng-if="expense">[[ expense.status_label ]]</span>
+</div>
+
+<load-error error="error"></load-error>
+<div class="view-loading" ng-if="!detail && !error" style="min-height:200px"><span class="spinner spinner-dark"></span></div>
+
+<div ng-if="detail">
+  <div class="card stepper" aria-label="Approval progress">
+    <div class="step step-[[ s.state ]]" ng-repeat="s in detail.stages">
+      <span class="step-dot" ng-switch="s.state">
+        <span ng-switch-when="done">{% icon "check" %}</span>
+        <span ng-switch-when="failed">{% icon "x" %}</span>
+        <span ng-switch-when="attention">!</span>
+        <span ng-switch-default>[[ $index + 1 ]]</span>
+      </span>
+      <div><div class="step-label">[[ s.label ]]</div><div class="step-sub">[[ s.sub ]]</div></div>
+    </div>
+  </div>
+
+  <div class="callout callout-attention" ng-if="detail.info_request">
+    {% icon "message-alert" %}
+    <div><strong>[[ detail.info_request.actor ? detail.info_request.actor.name : "Manager" ]] requested more information</strong>
+      <span class="callout-time">[[ detail.info_request.created_at | timeAgo ]]</span><p>[[ detail.info_request.comment ]]</p></div>
+    {% if can_respond %}
+      <a href="{% url 'expense_respond' expense.pk %}" class="btn btn-primary">Respond</a>
+    {% endif %}
+  </div>
+
+  <div class="detail-grid">
+    <div class="stack">
+      <div class="card">
+        <div class="card-body" style="border-bottom:1px solid var(--border)">
+          <div class="detail-hero"><span category-icon="expense.category"></span>
+            <div><div class="stat-label">[[ expense.category_label ]]</div><div class="detail-amount">[[ expense.amount | money ]]</div></div>
+          </div>
+        </div>
+        <div class="card-body">
+          <dl class="dl">
+            <dt>Expense date</dt><dd>[[ expense.date | longDay ]]</dd>
+            <dt>Category</dt><dd>[[ expense.category_label ]]</dd>
+            <dt>Employee</dt><dd>[[ expense.employee.name ]]</dd>
+            <dt>Submitted on</dt><dd>[[ expense.submitted_at | dateTime ]]</dd>
+            <dt>Description</dt><dd>[[ expense.description ]]</dd>
+          </dl>
+        </div>
+      </div>
+
+      <div class="card" ng-if="detail.reimbursement">
+        <div class="card-header"><h2>Payment details</h2><span class="badge badge-paid">Paid</span></div>
+        <div class="card-body"><dl class="dl">
+          <dt>Amount paid</dt><dd class="amount">[[ detail.reimbursement.amount | money ]]</dd>
+          <dt>Paid on</dt><dd>[[ detail.reimbursement.paid_on | day ]]</dd>
+          <dt>Method</dt><dd>[[ detail.reimbursement.method_label ]]</dd>
+          <dt>Reference</dt><dd><code>[[ detail.reimbursement.reference ]]</code></dd>
+          <dt ng-if-start="detail.reimbursement.notes">Notes</dt><dd ng-if-end>[[ detail.reimbursement.notes ]]</dd>
+          <dt>Recorded by</dt><dd>[[ detail.reimbursement.recorded_by ? detail.reimbursement.recorded_by.name : "—" ]]</dd>
+        </dl></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><h2>Activity</h2><span class="muted">[[ detail.actions.length + 1 | plural:'event' ]]</span></div>
+        <div class="card-body"><ul class="activity">
+          <li><span class="activity-dot done"></span>
+            <div class="activity-head"><strong>[[ expense.employee.name ]]</strong> submitted the expense</div>
+            <div class="activity-time">[[ expense.submitted_at | dateTime ]]</div></li>
+          <li ng-repeat="a in detail.actions"><span class="activity-dot [[ a.tone ]]"></span>
+            <div class="activity-head"><strong>[[ a.actor ? a.actor.name : "System" ]]</strong> · [[ a.label | lowercase ]]</div>
+            <div class="activity-time">[[ a.created_at | dateTime ]]</div>
+            <div class="activity-comment" ng-if="a.comment">[[ a.comment ]]</div></li>
+        </ul></div>
+      </div>
+    </div>
+
+    <aside class="aside">
+      {# Each action form is only sent to the user allowed to use it (checked on the server) #}
+      {% if can_approve %}
+      <div class="card card-accent">
+        <div class="card-header"><h2>Your decision</h2><span class="muted">Manager</span></div>
+        <form class="card-body" novalidate ng-submit="submit('{% url 'api_approval_decide' expense.pk %}', $event.target)">
+          <div class="decision-options">
+            <div class="decision-option opt-approve"><input type="radio" name="decision" id="decision-approve" value="approve" ng-model="choice.decision"><label for="decision-approve">{% icon "check" %} Approve</label></div>
+            <div class="decision-option opt-request_info"><input type="radio" name="decision" id="decision-request_info" value="request_info" ng-model="choice.decision"><label for="decision-request_info">{% icon "message" %} Ask info</label></div>
+            <div class="decision-option opt-reject"><input type="radio" name="decision" id="decision-reject" value="reject" ng-model="choice.decision"><label for="decision-reject">{% icon "x" %} Reject</label></div>
+          </div>
+          <ul class="errorlist" field-errors="errors.decision"></ul>
+          <div class="field" ng-class="{'has-error': errors.comment}" style="margin-top:12px">
+            <label class="label" for="decision-comment">Comment <span class="hint">[[ choice.decision === "approve" || !choice.decision ? "Optional" : "Required" ]]</span></label>
+            <textarea name="comment" id="decision-comment" rows="3" maxlength="1000" placeholder="Add a note for the employee"></textarea>
+            <ul class="errorlist" field-errors="errors.comment"></ul>
+          </div>
+          <button type="submit" class="btn btn-primary btn-block" ng-class="{loading: busy}" ng-disabled="busy"><span class="spinner"></span> Submit decision</button>
+        </form>
+      </div>
+      {% endif %}
+
+      <div class="card" ng-if="detail.checks">
+        <div class="card-header"><h2>Policy compliance</h2>
+          <span class="badge" ng-class="allChecksPassed ? 'badge-paid' : 'badge-rejected'">[[ allChecksPassed ? "All checks passed" : "Review needed" ]]</span>
+        </div>
+        <div class="card-body"><ul class="checks">
+          <li ng-repeat="c in detail.checks" ng-class="c.passed ? 'pass' : 'fail'">
+            <span class="check-icon"><span ng-if="c.passed">{% icon "check" %}</span><span ng-if="!c.passed">{% icon "warn" %}</span></span>
+            <div><div class="check-label">[[ c.label ]]</div><div class="check-detail">[[ c.detail ]]</div></div>
+          </li>
+        </ul></div>
+      </div>
+
+      {% if can_verify %}
+      <div class="card card-accent">
+        <div class="card-header"><h2>Finance verification</h2><span class="muted">Finance</span></div>
+        <form class="card-body" novalidate ng-submit="submit('{% url 'api_finance_verify' expense.pk %}', $event.target)">
+          <div class="decision-options cols-2">
+            <div class="decision-option opt-approve"><input type="radio" name="decision" id="finance-verify" value="verify"><label for="finance-verify">{% icon "check" %} Verify</label></div>
+            <div class="decision-option opt-reject"><input type="radio" name="decision" id="finance-reject" value="reject"><label for="finance-reject">{% icon "x" %} Reject</label></div>
+          </div>
+          <ul class="errorlist" field-errors="errors.decision"></ul>
+          <label class="checkbox" ng-class="{'has-error': errors.confirm_policy}">
+            <input type="checkbox" name="confirm_policy" value="on">
+            <span>I've checked the receipt and confirm this claim complies with the expense policy.</span>
+          </label>
+          <ul class="errorlist" field-errors="errors.confirm_policy"></ul>
+          <div class="field" ng-class="{'has-error': errors.comment}" style="margin-top:12px">
+            <label class="label" for="finance-comment">Notes <span class="hint">Required to reject</span></label>
+            <textarea name="comment" id="finance-comment" rows="3" maxlength="1000"></textarea>
+            <ul class="errorlist" field-errors="errors.comment"></ul>
+          </div>
+          <button type="submit" class="btn btn-primary btn-block" ng-class="{loading: busy}" ng-disabled="busy"><span class="spinner"></span> Submit verification</button>
+        </form>
+      </div>
+      {% endif %}
+
+      {% if can_pay %}
+      <div class="card card-accent">
+        <div class="card-header"><h2>Record payment</h2><span class="muted">Finance</span></div>
+        <form class="card-body" novalidate ng-submit="submit('{% url 'api_finance_pay' expense.pk %}', $event.target)">
+          <div class="field" ng-class="{'has-error': errors.method}">
+            <label class="label" for="method">Payment method</label>
+            <select name="method" id="method">
+              <option value="">Select…</option>
+              {% for value, label in payment_methods %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+            </select>
+            <ul class="errorlist" field-errors="errors.method"></ul>
+          </div>
+          <div class="field" ng-class="{'has-error': errors.reference}">
+            <label class="label" for="reference">Transaction reference</label>
+            <input type="text" name="reference" id="reference" maxlength="100" placeholder="UTR / UPI txn ID / cheque no.">
+            <ul class="errorlist" field-errors="errors.reference"></ul>
+          </div>
+          <div class="row-2">
+            <div class="field" ng-class="{'has-error': errors.amount}">
+              <label class="label" for="pay-amount">Amount</label>
+              <div class="input-group"><span class="prefix">₹</span><input type="number" name="amount" id="pay-amount" step="0.01" min="0.01" value="{{ expense.amount }}"></div>
+              <ul class="errorlist" field-errors="errors.amount"></ul>
+            </div>
+            <div class="field" ng-class="{'has-error': errors.paid_on}">
+              <label class="label" for="paid_on">Paid on</label>
+              <input type="date" name="paid_on" id="paid_on" value="{{ today }}" max="{{ today }}">
+              <ul class="errorlist" field-errors="errors.paid_on"></ul>
+            </div>
+          </div>
+          <div class="field">
+            <label class="label" for="notes">Notes <span class="hint">Optional</span></label>
+            <textarea name="notes" id="notes" rows="2"></textarea>
+          </div>
+          <button type="submit" class="btn btn-success btn-block" ng-class="{loading: busy}" ng-disabled="busy"><span class="spinner"></span> Mark as paid</button>
+        </form>
+      </div>
+      {% endif %}
+
+      <div class="card">
+        <div class="card-header"><h2>Receipt</h2><a ng-href="[[ expense.receipt_url ]]" target="_blank" rel="noopener">Open ↗</a></div>
+        <div class="card-body"><div class="receipt-preview">
+          <a ng-if="expense.receipt_is_image" ng-href="[[ expense.receipt_url ]]" target="_blank" rel="noopener"><img ng-src="[[ expense.receipt_url ]]" alt="Receipt"></a>
+          <div class="receipt-file" ng-if="!expense.receipt_is_image">
+            <div class="file-thumb">PDF</div>
+            <div class="file-meta"><div class="file-name">[[ expense.receipt_name ]]</div><div class="file-size">PDF document</div></div>
+          </div>
+        </div></div>
+      </div>
+    </aside>
+  </div>
+</div>
+</div>
+{% endblock %}
+
+{% block scripts %}<script src="{% static 'expenses/js/expenses.js' %}"></script>{% endblock %}

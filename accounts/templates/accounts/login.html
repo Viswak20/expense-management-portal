@@ -1,0 +1,45 @@
+{% extends "core/base.html" %}
+{% load static icons %}
+{% block title %}Sign in{% endblock %}
+
+{% block body %}
+<div class="auth" ng-controller="LoginController">
+  <div class="auth-card">
+    <div class="auth-brand">
+      <div class="brand-logo">{% icon "logo" %}</div>
+      <div><h1>Sign in</h1><p>Use your employee account to continue.</p></div>
+    </div>
+
+    <form class="card auth-form" novalidate ng-submit="submit($event.target)">
+      {# next page after login (checked on the server); ng-non-bindable so Angular never evaluates URL text #}
+      <input type="hidden" name="next" value="{{ request.GET.next }}" ng-non-bindable>
+      <ul class="alert-error" field-errors="errors.non_field"></ul>
+
+      <div class="field" ng-class="{'has-error': errors.username}">
+        <label class="label" for="username">Username</label>
+        <input type="text" name="username" id="username" autocomplete="username" autofocus>
+        <ul class="errorlist" field-errors="errors.username"></ul>
+      </div>
+
+      <div class="field" ng-class="{'has-error': errors.password}">
+        <label class="label" for="password">Password</label>
+        <div class="input-group">
+          <input ng-attr-type="[[ ui.showPassword ? 'text' : 'password' ]]" type="password" name="password" id="password"
+                 autocomplete="current-password" style="padding-left:11px !important;padding-right:36px">
+          <button type="button" class="suffix-btn" ng-click="ui.showPassword = !ui.showPassword"
+                  ng-attr-aria-label="[[ ui.showPassword ? 'Hide password' : 'Show password' ]]">{% icon "eye" %}</button>
+        </div>
+        <ul class="errorlist" field-errors="errors.password"></ul>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-block" ng-class="{loading: busy}" ng-disabled="busy">
+        <span class="spinner"></span> Continue
+      </button>
+    </form>
+
+    <p class="auth-foot">Need an account? Ask your administrator.</p>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}<script src="{% static 'accounts/js/login.js' %}"></script>{% endblock %}

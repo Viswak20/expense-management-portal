@@ -1,0 +1,10 @@
+{% extends "core/queue.html" %}
+{% block title %}Reimbursements{% endblock %}
+{% block header %}<div><h1>Reimbursements</h1><p>Pay verified expenses and record the payment details.</p></div>{% endblock %}
+{% block api %}{% url 'api_finance_payments' %}{% endblock %}
+{% block empty %}
+  <div ng-switch="data.active_tab">
+    <div ng-switch-when="queue"><h3>No payments due</h3><p>Verified expenses will appear here, ready to pay.</p></div>
+    <div ng-switch-when="paid"><h3>No payments recorded</h3><p>Expenses you mark as paid will appear here.</p></div>
+  </div>
+{% endblock %}

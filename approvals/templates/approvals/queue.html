@@ -1,0 +1,11 @@
+{% extends "core/queue.html" %}
+{% block title %}Approvals{% endblock %}
+{% block header %}<div><h1>Approvals</h1><p>Review expense claims submitted by your team.</p></div>{% endblock %}
+{% block api %}{% url 'api_approvals' %}{% endblock %}
+{% block empty %}
+  <div ng-switch="data.active_tab">
+    <div ng-switch-when="pending"><h3>You're all caught up</h3><p>No expenses are waiting for your approval.</p></div>
+    <div ng-switch-when="info"><h3>Nothing waiting on employees</h3><p>You haven't requested more information on any open claims.</p></div>
+    <div ng-switch-when="decided"><h3>No decisions yet</h3><p>Expenses you approve or reject will appear here.</p></div>
+  </div>
+{% endblock %}

@@ -1,0 +1,27 @@
+{% comment %}
+Expense table (My Expenses, Reports). AngularJS template:
+  rows           Angular expression for the list, e.g. "data.expenses"
+  show_employee  Angular expression; true adds the employee column
+{% endcomment %}
+<div class="table-wrap">
+  <table>
+    <thead><tr>
+      <th>Expense</th>
+      <th class="hide-sm" ng-if="{{ show_employee|default:'false' }}">Employee</th>
+      <th class="hide-sm">Date</th><th>Status</th><th class="text-right">Amount</th>
+    </tr></thead>
+    <tbody>
+      <tr ng-repeat="e in {{ rows }}" data-href ng-click="go('/expenses/' + e.id + '/')">
+        <td><div class="cell-main"><span category-icon="e.category"></span>
+          <div style="min-width:0">
+            <a ng-href="/expenses/[[ e.id ]]/" class="cell-title"><span ng-if="{{ show_employee|default:'false' }}">#[[ e.id ]] · </span>[[ e.category_label ]]</a>
+            <div class="cell-sub">[[ e.description ]]</div>
+          </div></div></td>
+        <td class="hide-sm" ng-if="{{ show_employee|default:'false' }}">[[ e.employee.name ]]</td>
+        <td class="hide-sm">[[ e.date | day ]]</td>
+        <td><span class="badge badge-[[ e.status ]]">[[ e.status_label ]]</span></td>
+        <td class="text-right amount">[[ e.amount | money ]]</td>
+      </tr>
+    </tbody>
+  </table>
+</div>

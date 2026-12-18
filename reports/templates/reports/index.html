@@ -1,0 +1,140 @@
+{% extends "core/base.html" %}
+{% load static icons %}
+{% block title %}Reports{% endblock %}
+
+{% block content %}
+<div ng-controller="ReportController" data-api="{% url 'api_reports' %}">
+
+<div class="page-header">
+  <div><h1>Reports &amp; Analytics</h1><p>Showing: <strong>[[ data.scope_label || "…" ]]</strong></p></div>
+  <a ng-href="{% url 'api_reports_export' %}[[ queryString ]]" class="btn btn-ghost" download>{% icon "download" %} Export CSV</a>
+</div>
+
+{# Filter values come from the URL and are filled in by the server #}
+<form class="card filters" novalidate ng-submit="apply($event.target)">
+  <div class="filter" ng-class="{'has-error': errors.date_from}">
+    <label class="label" for="f-date_from">From</label>
+    <input type="date" name="date_from" id="f-date_from" value="{{ request.GET.date_from }}" ng-non-bindable>
+  </div>
+  <div class="filter" ng-class="{'has-error': errors.date_to}">
+    <label class="label" for="f-date_to">To</label>
+    <input type="date" name="date_to" id="f-date_to" value="{{ request.GET.date_to }}" ng-non-bindable>
+  </div>
+  <div class="filter">
+    <label class="label" for="f-status">Status</label>
+    <select name="status" id="f-status">
+      <option value="">All statuses</option>
+      {% for value, label in statuses %}<option value="{{ value }}"{% if request.GET.status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="filter">
+    <label class="label" for="f-category">Category</label>
+    <select name="category" id="f-category">
+      <option value="">All categories</option>
+      {% for value, label in categories %}<option value="{{ value }}"{% if request.GET.category == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="filter" ng-show="data.show_people">
+    <label class="label" for="f-employee">Employee</label>
+    <select name="employee" id="f-employee">
+      <option value="">All employees</option>
+      <option ng-repeat="o in data.employee_options" value="[[ o.id ]]" ng-selected="(o.id + '') === params.employee">[[ o.name ]]</option>
+    </select>
+  </div>
+  <div class="filter filter-actions">
+    <button type="submit" class="btn btn-primary">Apply</button>
+    <a href="{% url 'report_index' %}" class="btn btn-ghost" ng-if="queryString">Reset</a>
+  </div>
+  <div class="filter-errors">
+    <ul class="errorlist" field-errors="errors.date_from"></ul>
+    <ul class="errorlist" field-errors="errors.date_to"></ul>
+  </div>
+</form>
+
+<load-error error="error"></load-error>
+<div class="view-loading" ng-if="!data && !error"><span class="spinner spinner-dark"></span></div>
+
+<div ng-if="data">
+  <div class="stats">
+    <div class="card stat"><div class="stat-label">Total claimed</div><div class="stat-value">[[ kpis.total | money ]]</div><div class="stat-sub">[[ kpis.count | plural:'claim' ]] · avg [[ kpis.average | money0 ]]</div></div>
+    <div class="card stat"><div class="stat-label">Reimbursed</div><div class="stat-value">[[ kpis.paid | money ]]</div><div class="stat-sub">[[ kpis.paid_count ]] paid</div></div>
+    <div class="card stat"><div class="stat-label">In pipeline</div><div class="stat-value">[[ kpis.pipeline | money ]]</div><div class="stat-sub">[[ kpis.pipeline_count ]] awaiting action</div></div>
+    <div class="card stat"><div class="stat-label">Rejected</div><div class="stat-value">[[ kpis.rejected | money ]]</div><div class="stat-sub">[[ kpis.rejected_count ]] rejected</div></div>
+  </div>
+
+  <div class="report-grid">
+    <div class="card">
+      <div class="card-header"><h2>Monthly spend</h2><span class="muted">Peak [[ data.monthly.peak | money0 ]]</span></div>
+      <div class="card-body vchart-wrap">
+        <div class="vchart" role="img" aria-label="Bar chart of claimed amount per month" ng-if="kpis.count">
+          <div class="vchart-col" tabindex="0" ng-repeat="m in data.monthly.months">
+            <div class="vchart-track"><div class="vchart-bar" ng-class="{'is-zero': !(m.total * 1)}" ng-style="{height: m.pct + '%'}"></div></div>
+            <div class="vchart-label">[[ m.month | monthName ]]<span ng-if="m.showYear"><br><span>[[ m.year ]]</span></span></div>
+            <div class="tooltip" role="tooltip"><strong>[[ m.month | monthYear ]]</strong>[[ m.total | money ]] · [[ m.count | plural:'claim' ]]</div>
+          </div>
+        </div>
+        <div class="chart-empty" ng-if="!kpis.count">No expenses match these filters.</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><h2>Spend by category</h2></div>
+      <div class="card-body">
+        <div class="hbars" ng-if="data.categories.length">
+          <div class="hbar-row" tabindex="0" ng-repeat="c in data.categories">
+            <div class="hbar-name"><span category-icon="c.category"></span><span>[[ c.label ]]</span></div>
+            <div class="hbar-track"><div class="hbar" ng-style="{width: c.pct + '%'}"></div></div>
+            <div class="hbar-value"><strong>[[ c.total | money0 ]]</strong>[[ c.share ]]%</div>
+            <div class="tooltip" role="tooltip"><strong>[[ c.label ]]</strong>[[ c.total | money ]] · [[ c.count | plural:'claim' ]] · [[ c.share ]]% of spend</div>
+          </div>
+        </div>
+        <div class="chart-empty" ng-if="!data.categories.length">No expenses match these filters.</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><h2>Claims by status</h2></div>
+      <div class="card-body"><div class="hbars">
+        <div class="hbar-row" tabindex="0" ng-repeat="s in data.statuses">
+          <div class="hbar-name"><span class="badge badge-[[ s.status ]]">[[ s.label ]]</span></div>
+          <div class="hbar-track"><div class="hbar" ng-style="{width: s.pct + '%'}"></div></div>
+          <div class="hbar-value"><strong>[[ s.count ]]</strong>[[ s.total | money0 ]]</div>
+          <div class="tooltip" role="tooltip"><strong>[[ s.label ]]</strong>[[ s.count | plural:'claim' ]] · [[ s.total | money ]]</div>
+        </div>
+      </div></div>
+    </div>
+
+    <div class="card" ng-if="data.show_people">
+      <div class="card-header"><h2>Top claimants</h2><span class="muted">By amount claimed</span></div>
+      <div class="table-wrap" ng-if="data.employees.length"><table class="table-compact">
+        <thead><tr><th>Employee</th><th class="text-right">Claims</th><th class="text-right">Claimed</th><th class="text-right hide-sm">Paid</th></tr></thead>
+        <tbody><tr class="no-link" ng-repeat="p in data.employees">
+          <td><div class="cell-main"><span class="avatar avatar-sm">[[ p.name.charAt(0) | uppercase ]]</span>
+            <div><div class="cell-title">[[ p.name ]]</div><div class="cell-sub" ng-if="p.department">[[ p.department ]]</div></div></div></td>
+          <td class="text-right">[[ p.count ]]</td>
+          <td class="text-right amount">[[ p.total | money0 ]]</td>
+          <td class="text-right hide-sm">[[ p.paid | money0 ]]</td>
+        </tr></tbody>
+      </table></div>
+      <div class="card-body" ng-if="!data.employees.length"><div class="chart-empty">No expenses match these filters.</div></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <div class="card-header"><h2>Expenses</h2>
+      <span class="muted" ng-if="kpis.count > data.recent_limit">Showing latest [[ data.recent_limit ]] of [[ kpis.count ]] · <a ng-href="{% url 'api_reports_export' %}[[ queryString ]]" download>export all</a></span>
+      <span class="muted" ng-if="kpis.count <= data.recent_limit">[[ kpis.count ]] total</span>
+    </div>
+    <div ng-if="data.recent.length">
+      {% include "core/_expense_table.html" with rows="data.recent" show_employee="data.show_people" %}
+    </div>
+    <div class="empty" ng-if="!data.recent.length">
+      <div class="empty-icon">{% icon "receipt" %}</div>
+      <h3>No expenses found</h3><p>Try widening the date range or clearing filters.</p>
+    </div>
+  </div>
+</div>
+</div>
+{% endblock %}
+
+{% block scripts %}<script src="{% static 'reports/js/reports.js' %}"></script>{% endblock %}

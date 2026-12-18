@@ -1,0 +1,13 @@
+{% extends "core/base.html" %}
+{% load icons %}
+{% block title %}Access denied{% endblock %}
+{% block body %}
+<div class="error-page" ng-non-bindable>
+  <div class="card error-card">
+    <div class="empty-icon">{% icon "lock" %}</div>
+    <h1>Access denied</h1>
+    <p>{{ reason|default:"You don't have permission to open this page." }}</p>
+    <a href="{% url 'expense_list' %}" class="btn btn-primary">Back to my expenses</a>
+  </div>
+</div>
+{% endblock %}

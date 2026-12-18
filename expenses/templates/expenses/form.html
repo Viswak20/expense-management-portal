@@ -1,0 +1,154 @@
+{% extends "core/base.html" %}
+{% load static icons %}
+{% block title %}{% if mode == "respond" %}Respond · #{{ pk }}{% else %}Submit Expense{% endif %}{% endblock %}
+
+{% block content %}
+<div ng-controller="ExpenseFormController"
+     {% if mode == "respond" %}
+       data-load="{% url 'api_expense' pk %}" data-submit="{% url 'api_expense_respond' pk %}"
+     {% else %}
+       data-today="{{ today }}" data-submit="{% url 'api_expenses' %}"
+     {% endif %}>
+
+<div class="page-header">
+  <div>
+    <div class="breadcrumb">
+      <a href="{% url 'expense_list' %}">My Expenses</a><span>/</span>
+      {% if mode == "respond" %}<a href="{% url 'expense_detail' pk %}">#{{ pk }}</a><span>/</span><span>Respond</span>{% else %}<span>New</span>{% endif %}
+    </div>
+    {% if mode == "respond" %}
+      <h1>Respond to info request</h1>
+      <p>Answer your manager's question. You can also correct details or replace the receipt.</p>
+    {% else %}
+      <h1>Submit an Expense</h1>
+      <p>Fill in the details and attach your receipt for approval.</p>
+    {% endif %}
+  </div>
+</div>
+
+<load-error error="error"></load-error>
+
+<div class="callout callout-attention" ng-if="info">
+  {% icon "message-alert" %}
+  <div><strong>[[ info.actor ? info.actor.name : "Your manager" ]] asked for more information</strong>
+    <span class="callout-time">[[ info.created_at | timeAgo ]]</span><p>[[ info.comment ]]</p></div>
+</div>
+
+<form novalidate ng-if="!error" ng-submit="submit($event.target)">
+  <div class="form-grid">
+    <div class="card">
+      <ul class="alert-error" field-errors="errors.non_field" style="margin:18px 18px 0"></ul>
+
+      {% if mode == "respond" %}
+      <div class="form-section">
+        <div class="field" ng-class="{'has-error': errors.response}">
+          <label class="label" for="response">Your response <span class="hint">Required</span></label>
+          <textarea name="response" id="response" rows="3" maxlength="1000" placeholder="Answer your manager's question…"></textarea>
+          <ul class="errorlist" field-errors="errors.response"></ul>
+        </div>
+      </div>
+      {% endif %}
+
+      <div class="form-section">
+        <div class="form-section-title">Expense details</div>
+        <p class="form-section-desc">How much did you spend, and when?</p>
+        <div class="row-2">
+          <div class="field" ng-class="{'has-error': errors.amount}">
+            <label class="label" for="amount">Amount</label>
+            <div class="input-group"><span class="prefix">₹</span>
+              <input type="number" name="amount" id="amount" step="0.01" min="0.01" placeholder="0.00" inputmode="decimal" ng-model="fields.amount">
+            </div>
+            <ul class="errorlist" field-errors="errors.amount"></ul>
+          </div>
+          <div class="field" ng-class="{'has-error': errors.date}">
+            <label class="label" for="date">Date of expense</label>
+            <input type="date" name="date" id="date" max="{{ today }}" ng-model="fields.date">
+            <ul class="errorlist" field-errors="errors.date"></ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-section">
+        <div class="form-section-title">Category</div>
+        <p class="form-section-desc">Pick the option that best describes this expense.</p>
+        <div class="cat-options">
+          {% for value, label in categories %}
+          <div class="cat-option">
+            <input type="radio" name="category" id="cat-{{ value }}" value="{{ value }}" ng-model="fields.category">
+            <label for="cat-{{ value }}"><span category-icon="'{{ value }}'"></span> {{ label }}</label>
+          </div>
+          {% endfor %}
+        </div>
+        <ul class="errorlist" field-errors="errors.category"></ul>
+      </div>
+
+      <div class="form-section">
+        <div class="field" ng-class="{'has-error': errors.description}">
+          <label class="label" for="description">Description <span class="hint">Business purpose</span></label>
+          <textarea name="description" id="description" rows="3" maxlength="500" ng-model="fields.description"
+                    placeholder="e.g. Cab from airport to client office for the Q4 review"></textarea>
+          <div class="char-count">[[ (fields.description || "").length ]] / 500</div>
+          <ul class="errorlist" field-errors="errors.description"></ul>
+        </div>
+      </div>
+
+      <div class="form-section">
+        <div class="form-section-title">Receipt</div>
+        <p class="form-section-desc" ng-if="!expense">Upload a clear photo or PDF of the receipt.</p>
+        <p class="form-section-desc" ng-if="expense">Current file: <a ng-href="[[ expense.receipt_url ]]" target="_blank" rel="noopener">[[ expense.receipt_name ]]</a>. Upload a new one only to replace it.</p>
+        <div class="dropzone" file-drop="upload.file" ng-show="!upload.file" ng-class="{'has-error': errors.receipt}">
+          <input type="file" name="receipt" id="receipt" accept=".pdf,.jpg,.jpeg,.png">
+          <div class="dropzone-icon">{% icon "upload" %}</div>
+          <div class="dropzone-title"><span>Click to upload</span> or drag and drop</div>
+          <div class="dropzone-sub">PDF, JPG or PNG · up to 5 MB</div>
+        </div>
+        <div class="file-preview" ng-class="{show: upload.file}">
+          <div class="file-thumb">
+            <img ng-if="preview.url" ng-src="[[ preview.url ]]" alt="Receipt preview">
+            <span ng-if="!preview.url">[[ preview.ext | uppercase | limitTo:4 ]]</span>
+          </div>
+          <div class="file-meta"><div class="file-name">[[ upload.file.name ]]</div><div class="file-size">[[ upload.file.size | fileSize ]] · [[ preview.ext | uppercase ]]</div></div>
+          <button type="button" class="file-remove" aria-label="Remove file" ng-click="upload.file = null">{% icon "trash" %}</button>
+        </div>
+        <ul class="errorlist" field-errors="errors.receipt"></ul>
+      </div>
+
+      <div class="form-actions">
+        <a href="{% if mode == 'respond' %}{% url 'expense_detail' pk %}{% else %}{% url 'expense_list' %}{% endif %}" class="btn btn-ghost">Cancel</a>
+        <button type="submit" class="btn btn-primary" ng-class="{loading: busy}" ng-disabled="busy">
+          <span class="spinner"></span> {% if mode == "respond" %}Send response &amp; resubmit{% else %}Submit for approval{% endif %}
+        </button>
+      </div>
+    </div>
+
+    <aside class="aside">
+      <div class="card card-body">
+        <div class="stat-label">Claim summary</div>
+        <div class="summary-amount">[[ fields.amount | money ]]</div>
+        <div style="margin-top:10px">
+          <div class="summary-row"><span>Category</span><strong>
+            {% for value, label in categories %}<span ng-if="fields.category === '{{ value }}'">{{ label }}</span>{% endfor %}
+            <span ng-if="!fields.category">—</span>
+          </strong></div>
+          <div class="summary-row"><span>Date</span><strong>[[ fields.date | day ]]</strong></div>
+          <div class="summary-row"><span>Receipt</span><strong>
+            {% if mode == "respond" %}[[ upload.file ? "Replacing" : "On file" ]]{% else %}[[ upload.file ? "Attached" : "Not attached" ]]{% endif %}
+          </strong></div>
+          <div class="summary-row"><span>Next step</span><strong>Manager approval</strong></div>
+        </div>
+      </div>
+      <div class="card card-body">
+        <div class="form-section-title">How approval works</div>
+        <ol class="flow-steps">
+          <li><b>1</b><div><strong>Manager approval</strong><span>Approves, rejects or asks for info</span></div></li>
+          <li><b>2</b><div><strong>Finance verification</strong><span>Checks receipt &amp; policy limits</span></div></li>
+          <li><b>3</b><div><strong>Reimbursement</strong><span>Paid to you, reference recorded</span></div></li>
+        </ol>
+      </div>
+    </aside>
+  </div>
+</form>
+</div>
+{% endblock %}
+
+{% block scripts %}<script src="{% static 'expenses/js/expenses.js' %}"></script>{% endblock %}

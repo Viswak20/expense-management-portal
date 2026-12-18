@@ -1,0 +1,56 @@
+{% extends "core/base.html" %}
+{% load icons %}
+{% comment %}
+Work queue page (approvals, verification, payments). Child templates set:
+  block header   page heading
+  api_url        context variable with the queue's API endpoint (block api)
+  block empty    empty-state text per tab (data.active_tab)
+{% endcomment %}
+
+{% block content %}
+<div class="page-header">{% block header %}{% endblock %}</div>
+
+<div class="card" ng-controller="QueueController" data-api="{% block api %}{% endblock %}">
+  <div class="view-loading" ng-if="!data && !error"><span class="spinner spinner-dark"></span></div>
+  <load-error error="error"></load-error>
+
+  <div ng-if="data">
+    <div class="card-header">
+      <nav class="tabs">
+        <a href="" ng-repeat="t in data.tabs" ng-click="load(t.key)" ng-class="{active: t.key === data.active_tab}">
+          [[ t.label ]]<span class="count">[[ t.count ]]</span>
+        </a>
+      </nav>
+      <span class="muted" ng-if="data.expenses.length">[[ data.expenses.length | plural:'item' ]]</span>
+    </div>
+
+    <div class="table-wrap" ng-if="data.expenses.length">
+      <table>
+        <thead><tr>
+          <th>Employee</th><th>Expense</th><th class="hide-sm">Submitted</th><th>Status</th>
+          <th class="hide-sm" ng-if="data.show_payment">Payment</th>
+          <th class="text-right">Amount</th><th></th>
+        </tr></thead>
+        <tbody>
+          <tr ng-repeat="e in data.expenses" data-href ng-click="go('/expenses/' + e.id + '/')">
+            <td><div class="cell-main"><span class="avatar avatar-sm">[[ e.employee.initial ]]</span>
+              <div style="min-width:0"><div class="cell-title">[[ e.employee.name ]]</div><div class="cell-sub">[[ e.employee.department || "—" ]]</div></div></div></td>
+            <td><div class="cell-main"><span category-icon="e.category"></span>
+              <div style="min-width:0"><div class="cell-title">#[[ e.id ]] · [[ e.category_label ]]</div><div class="cell-sub">[[ e.description ]]</div></div></div></td>
+            <td class="hide-sm"><div>[[ e.submitted_at | day ]]</div><div class="cell-sub">[[ e.submitted_at | timeAgo ]]</div></td>
+            <td><span class="badge badge-[[ e.status ]]">[[ e.status_label ]]</span></td>
+            <td class="hide-sm" ng-if="data.show_payment"><div>[[ e.payment ? (e.payment.paid_on | day) : "—" ]]</div><div class="cell-sub">[[ e.payment.reference ]]</div></td>
+            <td class="text-right amount">[[ e.amount | money ]]</td>
+            <td class="text-right"><a ng-href="/expenses/[[ e.id ]]/" class="btn btn-sm" ng-class="data.action_label === 'View' ? 'btn-ghost' : 'btn-primary'">[[ data.action_label ]]</a></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="empty" ng-if="!data.expenses.length">
+      <div class="empty-icon">{% icon "done" %}</div>
+      {% block empty %}{% endblock %}
+    </div>
+  </div>
+</div>
+{% endblock %}

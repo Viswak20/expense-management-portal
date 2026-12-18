@@ -1,0 +1,10 @@
+{% extends "core/queue.html" %}
+{% block title %}Finance Verification{% endblock %}
+{% block header %}<div><h1>Finance Verification</h1><p>Check manager-approved expenses against the expense policy.</p></div>{% endblock %}
+{% block api %}{% url 'api_finance_verification' %}{% endblock %}
+{% block empty %}
+  <div ng-switch="data.active_tab">
+    <div ng-switch-when="queue"><h3>Nothing to verify</h3><p>Manager-approved expenses will appear here.</p></div>
+    <div ng-switch-when="history"><h3>No reviews yet</h3><p>Expenses you verify or reject will appear here.</p></div>
+  </div>
+{% endblock %}

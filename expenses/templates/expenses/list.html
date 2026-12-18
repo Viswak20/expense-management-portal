@@ -1,0 +1,60 @@
+{% extends "core/base.html" %}
+{% load static icons %}
+{% block title %}My Expenses{% endblock %}
+
+{% block content %}
+<div ng-controller="ExpenseListController" data-api="{% url 'api_expenses' %}">
+  <div class="page-header">
+    <div><h1>My Expenses</h1><p>Track every claim from submission to reimbursement.</p></div>
+    <a href="{% url 'expense_new' %}" class="btn btn-primary">{% icon "plus" %} New Expense</a>
+  </div>
+
+  <load-error error="error"></load-error>
+
+  <a class="callout callout-attention callout-link" href="" ng-click="load('info_requested')"
+     ng-if="data.summary.info_requested_count">
+    {% icon "message-alert" %}
+    <div><strong>[[ data.summary.info_requested_count | plural:'expense' ]] [[ data.summary.info_requested_count === 1 ? "needs" : "need" ]] your response</strong>
+      <p>Your manager asked for more information before approving.</p></div>
+    <span class="callout-cta">Review →</span>
+  </a>
+
+  <div class="stats" ng-if="data">
+    <div class="card stat"><div class="stat-label">Total Claimed</div><div class="stat-value">[[ data.summary.total | money ]]</div><div class="stat-sub">[[ data.summary.count | plural:'claim' ]]</div></div>
+    <div class="card stat"><div class="stat-label">In Progress</div><div class="stat-value">[[ data.summary.in_progress_amount | money ]]</div><div class="stat-sub">[[ data.summary.in_progress_count ]] being processed</div></div>
+    <div class="card stat"><div class="stat-label">Reimbursed</div><div class="stat-value">[[ data.summary.paid_amount | money ]]</div><div class="stat-sub">[[ data.summary.paid_count ]] paid</div></div>
+    <div class="card stat"><div class="stat-label">Rejected</div><div class="stat-value">[[ data.summary.rejected_amount | money ]]</div><div class="stat-sub">[[ data.summary.rejected_count ]] rejected</div></div>
+  </div>
+
+  <div class="card" ng-if="!error">
+    <div class="card-header">
+      <h2>Expense history</h2>
+      <nav class="tabs">
+        <a href="" ng-repeat="t in tabs" ng-click="load(t.key)" ng-class="{active: data.status === t.key}">
+          [[ t.label ]]<span class="count">[[ data.summary[t.count] ]]</span>
+        </a>
+      </nav>
+    </div>
+
+    <div class="view-loading" ng-if="!data"><span class="spinner spinner-dark"></span></div>
+
+    <div ng-if="data.expenses.length">
+      {% include "core/_expense_table.html" with rows="data.expenses" %}
+    </div>
+
+    <div class="empty" ng-if="data && !data.expenses.length">
+      <div class="empty-icon">{% icon "receipt" %}</div>
+      <div ng-if="data.status">
+        <h3>Nothing here</h3><p>No expenses match this filter right now.</p>
+        <a href="" ng-click="load('')" class="btn btn-ghost">View all expenses</a>
+      </div>
+      <div ng-if="!data.status">
+        <h3>No expenses yet</h3><p>Submit your first expense claim. It only takes a minute.</p>
+        <a href="{% url 'expense_new' %}" class="btn btn-primary">Submit an expense</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}<script src="{% static 'expenses/js/expenses.js' %}"></script>{% endblock %}

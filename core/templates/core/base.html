@@ -1,0 +1,67 @@
+{% load static icons %}<!DOCTYPE html>
+<html lang="en" ng-app="expenseApp" ng-strict-di>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Expenses{% endblock %} · Expense Portal</title>
+  <link rel="icon" href="data:,">
+  {# Apple devices use the native SF Pro font; Inter is the closest fallback elsewhere. #}
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'core/css/app.css' %}">
+</head>
+<body>
+  {% icon_sprite %}
+  <div class="progress" ng-class="{active: pending > 0}" aria-hidden="true"></div>
+
+  <div class="toasts" role="status" aria-live="polite">
+    <div class="toast [[ t.type ]]" ng-repeat="t in toasts">
+      <span ng-if="t.type === 'error'">{% icon "error" %}</span>
+      <span ng-if="t.type === 'info'">{% icon "info" %}</span>
+      <span ng-if="t.type === 'success'">{% icon "success" %}</span>
+      <div>[[ t.message ]]</div>
+      <button type="button" class="toast-close" aria-label="Dismiss" ng-click="toasts.splice($index, 1)">&times;</button>
+    </div>
+  </div>
+  {{ flash|json_script:"flash-messages" }}
+
+  {% block body %}
+  <div class="app">
+    {# Built on the server from the user's role: other roles' menus never reach the browser. #}
+    <aside class="sidebar" ng-non-bindable>
+      <div class="brand"><div class="brand-logo">{% icon "logo" %}</div><span>Expense Portal</span></div>
+      <nav class="nav">
+        {% for section, links in nav %}
+          <div class="nav-label">{{ section }}</div>
+          {% for link in links %}
+            {# "as href" gives an empty value instead of an error when that app's URLs failed to load #}
+            {% url link.url_name as href %}{% if href %}
+            <a href="{{ href }}" class="{% if link.active %}active{% endif %}" title="{{ link.label }}">
+              {% icon link.icon %}<span>{{ link.label }}</span>
+              {% if link.count %}<em class="nav-badge{% if link.attention %} attention{% endif %}">{{ link.count }}</em>{% endif %}
+            </a>
+            {% endif %}
+          {% endfor %}
+        {% endfor %}
+      </nav>
+      <form class="sidebar-user" method="post" action="{% url 'logout' %}">
+        {% csrf_token %}
+        <div class="avatar">{{ me.initial }}</div>
+        <div class="who"><div class="name">{{ me.name }}</div><div class="role">{{ me.role_label }}</div></div>
+        <button type="submit" class="icon-btn" title="Sign out" aria-label="Sign out">{% icon "logout" %}</button>
+      </form>
+    </aside>
+    <main class="main">
+      <div class="content">
+        {% block content %}{% endblock %}
+      </div>
+    </main>
+  </div>
+  {% endblock %}
+
+  <script src="{% static 'core/vendor/angular.min.js' %}"></script>
+  <script src="{% static 'core/js/app.js' %}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>
